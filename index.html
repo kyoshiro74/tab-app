@@ -3987,7 +3987,7 @@ function vocalMajPanneau(){
 function lhTelNorm(t){ let n = String(t||'').replace(/[^\d+]/g,''); if(n.startsWith('00')) n = '+' + n.slice(2); if(/^0\d{9}$/.test(n)) n = '+33' + n.slice(1); return n.replace('+',''); }
 function lhWhatsApp(tel, msg){ window.open('https://wa.me/' + lhTelNorm(tel) + (msg ? '?text=' + encodeURIComponent(msg) : ''), '_blank'); }
 function lhSms(tel, msg){ location.href = 'sms:' + String(tel).replace(/\s/g,'') + (msg ? '?&body=' + encodeURIComponent(msg) : ''); }
-const LH_AVANCEMENTS = [['', 'À planifier', '⚪'], ['attente', 'Pièces en attente', '🟠'], ['cours', 'En cours', '🔵'], ['pret', 'Prêt à rendre', '🟢'], ['livre', 'Livré', '✅']];
+const LH_AVANCEMENTS = [['', 'À planifier', '⚪'], ['recu', 'Véhicule réceptionné', '📥'], ['attente', 'Pièces en attente', '🟠'], ['cours', 'En cours de travaux', '🔵'], ['pret', 'Prêt à rendre', '🟢'], ['livre', 'Livré', '✅']];
 const LH_TAGS = ['VIP', 'Pro', 'Bon payeur', 'À surveiller', 'Collection'];
 function lhFiche(id){ return data.interventions.find(i=>i.id===id); }
 function lhFeuille(html){
@@ -4248,17 +4248,11 @@ finaliserPdf = function(doc){
   if(lhPdfCtx && lhPdfCtx.devis){
     try{
       doc.addPage(); let y = 30;
-      doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(...PDF_TEAL); doc.text('Conditions et acceptation du devis', 14, y); y += 10;
+      doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(...PDF_TEAL); doc.text('Conditions du devis', 14, y); y += 10;
       doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...PDF_TEXTE);
       const valide = r.dureeValiditeDevis || 30, dv = new Date(lhPdfCtx.date + 'T00:00:00'); dv.setDate(dv.getDate() + valide);
       const lignes = [ 'Devis valable ' + valide + ' jours, soit jusqu\'au ' + formatDate(isoLocal(dv).slice(0,10)) + '.', (e.conditions || 'Les travaux débutent après acceptation du devis. Les pièces commandées pour ce devis ne sont ni reprises ni remboursées.'), r.tvaActive ? '' : 'TVA non applicable, art. 293 B du CGI.', 'Toute modification de la prestation fera l\'objet d\'un avenant accepté par le client.', ...l5MentionsDevis(e) ].filter(Boolean);
       lignes.forEach(l=>{ const ls = doc.splitTextToSize(l, 180); doc.text(ls, 14, y); y += ls.length*5 + 3; });
-      y += 8; doc.setFont('helvetica','bold'); doc.text('Bon pour accord', 14, y); y += 8;
-      doc.setDrawColor(190,198,202); doc.setFillColor(...PDF_FOND);
-      doc.roundedRect(14, y, 86, 38, 3, 3, 'FD'); doc.roundedRect(110, y, 86, 38, 3, 3, 'FD');
-      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(...PDF_GRIS);
-      doc.text('Date et signature du client', 18, y+6); doc.text('« Lu et approuvé, bon pour accord »', 114, y+6);
-      doc.text(e.nom || 'Nova Workshop', 18, y+34);
     }catch(err){}
   }
   const nbPages = doc.internal.getNumberOfPages();
@@ -4470,7 +4464,7 @@ VOCAL_OUTILS.push(
   { name:'ajouter_note', description:'Ajoute une note sur un client (client_id) ou une note interne sur une fiche (fiche_id).', input_schema: vocalObj({ client_id:{type:'string'}, fiche_id:{type:'string'}, texte:{type:'string'} }, ['texte']) },
   { name:'preparer_message', description:'Prépare un message WhatsApp pour un client à propos d\'une fiche (véhicule prêt, devis, rappel RDV, relance paiement) et ouvre WhatsApp.', input_schema: vocalObj({ fiche_id:{type:'string'}, modele:{type:'string',enum:['pret','devis','rdv','relance']} }, ['fiche_id','modele']) },
   { name:'planning', description:'Fiches à venir (rendez-vous) dans les prochains jours.', input_schema: vocalObj({ jours:{type:'number'} }) },
-  { name:'avancement_fiche', description:'Change l\'avancement atelier d\'une fiche.', input_schema: vocalObj({ fiche_id:{type:'string'}, etat:{type:'string',enum:['a_planifier','attente_pieces','en_cours','pret','livre']} }, ['fiche_id','etat']) }
+  { name:'avancement_fiche', description:'Change l\'avancement atelier d\'une fiche.', input_schema: vocalObj({ fiche_id:{type:'string'}, etat:{type:'string',enum:['a_planifier','receptionne','attente_pieces','en_cours','pret','livre']} }, ['fiche_id','etat']) }
 );
 VOCAL_ECRITURES.add('ajouter_note'); VOCAL_ECRITURES.add('avancement_fiche');
 const _vocalOutilOrig = vocalOutil;
@@ -4496,7 +4490,7 @@ vocalOutil = async function(nom, a){
     return data.interventions.filter(i=>i.date && i.date >= auj && i.date <= f).sort((x,y)=>x.date.localeCompare(y.date)).slice(0,15).map(vocalFicheResume);
   }
   if(nom === 'avancement_fiche'){
-    const f = lhFiche(a.fiche_id); if(!f) return { erreur:'fiche introuvable' }; const m = { a_planifier:'', attente_pieces:'attente', en_cours:'cours', pret:'pret', livre:'livre' };
+    const f = lhFiche(a.fiche_id); if(!f) return { erreur:'fiche introuvable' }; const m = { a_planifier:'', receptionne:'recu', attente_pieces:'attente', en_cours:'cours', pret:'pret', livre:'livre' };
     f.avancement = m[a.etat] ?? ''; f._maj = Date.now(); return { ok:true };
   }
   return _vocalOutilOrig(nom, a);
@@ -4530,7 +4524,7 @@ function lhCarteAujourdhui(){
   const auj = lhAujourdhui(), fs = data.interventions;
   const rdv = fs.filter(i=>i.date===auj && i.avancement!=='livre');
   const prets = fs.filter(i=>i.type==='intervention' && i.avancement==='pret');
-  const cours = fs.filter(i=>i.type==='intervention' && (i.avancement==='cours' || i.avancement==='attente'));
+  const cours = fs.filter(i=>i.type==='intervention' && (i.avancement==='cours' || i.avancement==='attente' || i.avancement==='recu'));
   const pieces = fs.filter(i=>i.type==='devis' && i.statutDevis==='valide' && !i.piecesCommandees);
   const imp = fs.filter(i=>i.type==='intervention' && i.statutPaiement==='non_paye' && totalFiche(i)>0 && i.date && (Date.now() - new Date(i.date+'T00:00:00'))/86400000 > 14);
   const sect = (titre, l, extra)=> l.length ? `<div class="lh-sec"><div class="alerte-titre">${titre} (${l.length})</div>${l.slice(0,5).map(i=>lhLigneFiche(i, extra?extra(i):'')).join('')}</div>` : '';
@@ -4652,7 +4646,7 @@ function jOrdreReparation(id){
   const i = lhFiche(id); if(!i) return; const { v, c, veh, cli } = jInfosFiche(i);
   const lignes = (i.piecesListe||[]).map(p=>`<li>${esc(p.nom)}${p.ref?' (réf. '+esc(p.ref)+')':''}${p.heures?' — '+p.heures+' h':''}</li>`).join('');
   const rest = Object.entries(i.restit||{}).length;
-  jImprimer('Ordre de réparation', `${jEntete()}<table class="j-t"><tr><td>Client</td><td>${esc(cli)} ${c?.telephone?'· '+esc(c.telephone):''}</td></tr><tr><td>Véhicule</td><td>${esc(veh)}${i.km?' · '+esc(i.km)+' km':''}</td></tr><tr><td>Date</td><td>${formatDate(i.date)}${i.datePrevue?' · livraison prévue '+formatDate(i.datePrevue):''}</td></tr><tr><td>Travaux</td><td><b>${esc(i.titre||'')}</b></td></tr>${i.emplacement?`<tr><td>Emplacement</td><td>${esc(i.emplacement)}</td></tr>`:''}${i.carburant?`<tr><td>Carburant</td><td>${esc(i.carburant)}</td></tr>`:''}<tr><td>État à la réception</td><td>${esc(i.etatLieux||'RAS')}</td></tr></table><h3>Pièces et opérations</h3><ul>${lignes||'<li>—</li>'}</ul><h3>Notes atelier</h3><div class="j-cadre">${esc(i.noteInterne||'')}</div><div class="j-sign"><div>Signature du client${i.signature?`<br><img src="${i.signature}" style="height:60px;">`:''}</div><div>Signature de l'atelier</div></div>${rest?'':''}`);
+  jImprimer('Ordre de réparation', `${jEntete()}<table class="j-t"><tr><td>Client</td><td>${esc(cli)} ${c?.telephone?'· '+esc(c.telephone):''}</td></tr><tr><td>Véhicule</td><td>${esc(veh)}${i.km?' · '+esc(i.km)+' km':''}</td></tr><tr><td>Date</td><td>${formatDate(i.date)}${i.datePrevue?' · livraison prévue '+formatDate(i.datePrevue):''}</td></tr><tr><td>Travaux</td><td><b>${esc(i.titre||'')}</b></td></tr>${i.emplacement?`<tr><td>Emplacement</td><td>${esc(i.emplacement)}</td></tr>`:''}${i.carburant?`<tr><td>Carburant</td><td>${esc(i.carburant)}</td></tr>`:''}<tr><td>État à la réception</td><td>${esc(i.etatLieux||'RAS')}</td></tr></table><h3>Pièces et opérations</h3><ul>${lignes||'<li>—</li>'}</ul><h3>Notes atelier</h3><div class="j-cadre">${esc(i.noteInterne||'')}</div>${rest?'':''}`);
 }
 function jEtiquetteCle(id){
   const i = lhFiche(id); if(!i) return; const { veh, cli } = jInfosFiche(i);
@@ -4743,7 +4737,7 @@ function jAmeliorerFiches(){
     const id = (b.getAttribute('onclick').match(/'([^']+)'/)||[])[1], i = id && lhFiche(id); if(!i) return; el.dataset.j = '1';
     const ch = el.querySelector('.lh-chips'); const infos = [];
     if(i.type==='intervention' && totalFiche(i) > 0 && i.statutPaiement !== 'paye') (ch||el).insertAdjacentHTML(ch?'beforeend':'afterbegin', `<button class="lh-chip" onclick="jEncaisser('${id}')">💶 Encaisser${(i.acompte>0)?' (reste '+formatEuros(jResteAPayer(i))+' €)':''}</button>`);
-    if(ch) ch.insertAdjacentHTML('beforeend', `<details style="width:100%"><summary class="lh-chip" style="display:inline-block;cursor:pointer;">🔧 Atelier${(i.photos||[]).length?' · '+i.photos.length+' photo(s)':''}</summary><div class="lh-chips" style="margin-top:6px;"><button class="lh-chip" onclick="jPhotos('${id}')">📷 Photos${(i.photos||[]).length?' ('+i.photos.length+')':''}</button><button class="lh-chip" onclick="jReception('${id}')">📋 Réception</button><button class="lh-chip" onclick="jSignature('${id}')">${i.signature?'✍️ Signé':'✍️ Signature'}</button><button class="lh-chip" onclick="jRestitution('${id}')">✅ Restitution</button><button class="lh-chip" onclick="jOrdreReparation('${id}')">🧾 Ordre de réparation</button><button class="lh-chip" onclick="jEtiquetteCle('${id}')">🏷 Étiquette clé</button><button class="lh-chip" onclick="jUrgent('${id}')">${i.urgent?'🔥 Urgent ✓':'🔥 Urgent'}</button></div></details>`);
+    if(ch) ch.insertAdjacentHTML('beforeend', `<details style="width:100%"><summary class="lh-chip" style="display:inline-block;cursor:pointer;">🔧 Atelier${(i.photos||[]).length?' · '+i.photos.length+' photo(s)':''}</summary><div class="lh-chips" style="margin-top:6px;"><button class="lh-chip" onclick="jPhotos('${id}')">📷 Photos${(i.photos||[]).length?' ('+i.photos.length+')':''}</button><button class="lh-chip" onclick="jReception('${id}')">📋 Réception</button><button class="lh-chip" onclick="jRestitution('${id}')">✅ Restitution</button><button class="lh-chip" onclick="jOrdreReparation('${id}')">🧾 Ordre de réparation</button><button class="lh-chip" onclick="jEtiquetteCle('${id}')">🏷 Étiquette clé</button><button class="lh-chip" onclick="jUrgent('${id}')">${i.urgent?'🔥 Urgent ✓':'🔥 Urgent'}</button></div></details>`);
     if(i.urgent) infos.push('<span class="lh-alerte rouge">🔥 URGENT</span>');
     if(i.datePrevue && i.avancement!=='livre') infos.push(`<span class="lh-info ${i.datePrevue<jAuj()?'lh-alerte orange':''}">📆 livraison prévue ${formatDate(i.datePrevue)}</span>`);
     if(i.emplacement) infos.push(`<span class="lh-info">📍 ${esc(i.emplacement)}</span>`);
@@ -4843,7 +4837,7 @@ async function jCorbeilleRestaurer(){
 /* 30. Contrôle d'intégrité */
 function jIntegrite(){
   const cl = new Set(data.clients.map(c=>c.id)), ve = new Set(data.vehicules.map(v=>v.id));
-  return { vehOrph: data.vehicules.filter(v=>!cl.has(v.clientId)), fichesOrph: data.interventions.filter(i=>!ve.has(i.vehiculeId)), sansTitre: data.interventions.filter(i=>!(i.titre||'').trim()), sansDate: data.interventions.filter(i=>!i.date), doublonsId: data.interventions.length - new Set(data.interventions.map(i=>i.id)).size };
+  return { vehOrph: data.vehicules.filter(v=>!cl.has(v.clientId)), fichesOrph: data.interventions.filter(i=>!ve.has(i.vehiculeId)), sansTitre: data.interventions.filter(i=>!(i.titre||'').trim()), sansDate: [], doublonsId: data.interventions.length - new Set(data.interventions.map(i=>i.id)).size };
 }
 async function jReparer(){
   const r = jIntegrite(); if(!(await confirmerAction(`Supprimer ${r.vehOrph.length} véhicule(s) et ${r.fichesOrph.length} fiche(s) orphelins ? (une copie de sécurité est conservée)`))) return;
@@ -5163,7 +5157,7 @@ enregistrerIntervention = async function(){
   const err = document.getElementById('i-erreur'), g = id=>{ const e = document.getElementById(id); return e ? e.value : ''; };
   const bad = (msg, champ)=>{ if(err){ err.textContent = msg; err.style.display = 'block'; } if(champ) secouerChamp(champ); };
   if(!(g('i-titre').trim())){ bad('Merci de renseigner l\'intitulé de la fiche.', 'i-titre'); return; }
-  if(!dateValide(g('i-date'))){ bad('La date est invalide ou manquante.', 'i-date'); return; }
+  if(g('i-date') && !dateValide(g('i-date'))){ bad('La date est invalide (ou laisse-la vide si elle n’est pas encore définie).', 'i-date'); return; }
   const km = g('i-km').trim(); if(km && (!/^\d{1,7}$/.test(km))){ bad('Le kilométrage doit être un nombre entier (ex. 84320).', 'i-km'); return; }
   for(const [id, nom] of [['i-acompte','L\'acompte'], ['i-remise','La remise']]){ const v = g(id); if(v !== '' && (!(parseFloat(v) >= 0) || parseFloat(v) > 1e6)){ bad(nom + ' doit être un montant positif.', id); return; } }
   for(const carte of document.querySelectorAll('#pieces-lignes .piece-carte')){
@@ -5172,7 +5166,7 @@ enregistrerIntervention = async function(){
     if(h !== '' && (!(parseFloat(h) >= 0) || parseFloat(h) > 500)){ bad('Un nombre d\'heures est invalide (entre 0 et 500).', null); carte.querySelector('.piece-heures').focus(); return; }
   }
   const lignes = [...document.querySelectorAll('#pieces-lignes .piece-carte')].filter(c=>c.querySelector('.piece-nom').value.trim() || parseFloat(c.querySelector('.piece-prix').value) > 0 || parseFloat(c.querySelector('.piece-heures').value) > 0);
-  if(!lignes.length && !(await confirmerAction('Cette fiche ne contient aucune ligne (pièce ou main d\'œuvre) : son total sera de 0 €. L\'enregistrer quand même ?'))) return;
+  if(!lignes.length && !m19OR && !(await confirmerAction('Cette fiche ne contient aucune ligne (pièce ou main d\'œuvre) : son total sera de 0 €. L\'enregistrer quand même ?'))) return;
   const total = lignes.reduce((s,c)=>s + (parseFloat(c.querySelector('.piece-prix').value)||0) * 1.5 + (parseFloat(c.querySelector('.piece-heures').value)||0) * (parseFloat(data.reglages.tauxHoraire)||0), 0);
   if(total > 20000 && !(await confirmerAction('Le total de cette fiche dépasse 20 000 €. Est-ce bien correct ?'))) return;
   return _enregistrerInterventionL1();
@@ -6764,7 +6758,7 @@ budgetFichesEspeces = function(){ return data.interventions.filter(i=>i.type==='
 
 /* @@m15 */
 /* ===== v34 · fiabilité : versions de secours, état de l'appli, écriture sécurisée, mise à jour en un clic ===== */
-var APP_VERSION = 'v35';
+var APP_VERSION = 'v37';
 /* --- A. versions de secours (IndexedDB, séparée des images) --- */
 function m15Idb(){ return new Promise(res=>{ try{ const q = indexedDB.open('tab-snap', 1); q.onupgradeneeded = ()=>q.result.createObjectStore('s', { keyPath:'t' }); q.onsuccess = ()=>res(q.result); q.onerror = ()=>res(null); q.onblocked = ()=>res(null); }catch(e){ res(null); } }); }
 async function m15Tx(mode, fn){ const db = await m15Idb(); if(!db) return undefined; return await new Promise(res=>{ try{ const tx = db.transaction('s', mode), rq = fn(tx.objectStore('s')); tx.oncomplete = ()=>{ res(rq ? rq.result : true); db.close(); }; tx.onerror = tx.onabort = ()=>{ res(undefined); db.close(); }; }catch(e){ res(undefined); } }); }
@@ -7070,12 +7064,13 @@ Comportement :
 - Appelle plusieurs outils EN PARALLÈLE dès qu'ils sont indépendants (ex. chercher_client + resume_atelier) : c'est plus rapide.
 - Pose au maximum une question à la fois, courte, avec les choix proposés. Si une valeur par défaut raisonnable existe (date d'aujourd'hui, mode de paiement non précisé = laisser vide), prends-la et dis-le.
 - Pour les conseils budget (« où économiser », « mon budget est-il bon ») appelle analyser_budget puis donne les 2 ou 3 pistes les plus rentables avec leurs montants, en une ou deux phrases. Pour le point sur l'atelier, resume_atelier.
+- « Je réceptionne / je prends en charge la voiture de X » = creer_ordre_reparation (ordre de réparation, véhicule réceptionné, sans date d'intervention) ; « je commence les travaux » = avancement_fiche en_cours ; « elle est prête » = pret.
 - Après une action, ajoute au plus une courte proposition utile quand elle s'impose (« Je le marque payé ? »).`;
 };
 /* outils en cache : la liste d'outils est identique à chaque tour, on la fait mettre en cache côté Claude (réponses plus rapides, moins chères) */
 function m16OutilsCache(){ const l = VOCAL_OUTILS.map(o=>Object.assign({}, o)); l[l.length-1].cache_control = { type:'ephemeral' }; return l; }
 /* choix du modèle : lectures simples → modèle rapide ; écritures (création, modification, paiement) → modèle précis */
-var M16_ECRIT = /\b(cr[ée]e|cr[ée]er|ajoute|ajouter|modifie|modifier|change|marque|classe|classer|transforme|encaisse|rembours|supprime|enregistre|note|met[s]? |paye|pay[ée]|valide|refuse|rectifie)\b/i;
+var M16_ECRIT = /\b(cr[ée]e|cr[ée]er|ajoute|ajouter|modifie|modifier|change|marque|classe|classer|transforme|encaisse|rembours|supprime|enregistre|note|met[s]? |paye|pay[ée]|valide|refuse|rectifie)\b|r[ée]ceptionn|prends? en charge/i;
 var m16ModeleCourant = VOCAL_MODELE;
 function m16ChoisirModele(t){ m16ModeleCourant = M16_ECRIT.test(t) ? VOCAL_MODELE : 'claude-haiku-5-5'; }
 /* réponses locales instantanées (aucun appel à Claude) pour les demandes courantes */
@@ -7123,6 +7118,260 @@ vocalMajPanneau = function(){
 /* @@m18 */
 function m18Textures(on){ data.reglages.sansTexture = !on; document.body.classList.toggle('sans-texture', !on); sauvegarder(); }
 setTimeout(()=>{ try{ document.body.classList.toggle('sans-texture', !!data.reglages.sansTexture); }catch(e){} }, 300);
+/* @@m19 */
+/* ===== v36 · date facultative + ordre de réparation (réception du véhicule, travaux en cours) ===== */
+var m19OR = false;
+const M19_CARBU = ['Vide','1/4','1/2','3/4','Plein'];
+const M19_STATUTS = [['recu','📥 Réceptionné'],['cours','🔧 En cours de travaux'],['attente','⏳ Pièces en attente'],['pret','🟢 Prêt à rendre']];
+function m19Num(){
+  const an = new Date().getFullYear(), r = data.reglages; r.compteurOR = r.compteurOR || {};
+  const n = (r.compteurOR[an] || 0) + 1; r.compteurOR[an] = n; (r._ts = r._ts || {}).compteurOR = Date.now();
+  return 'OR-' + an + '-' + String(n).padStart(3, '0');
+}
+function m19HtmlBloc(){
+  return `<div id="m19-or" style="display:none;margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,transparent);">
+    <div style="font-weight:700;margin-bottom:8px;">📋 Ordre de réparation <span id="m19-num" class="bud-sous"></span></div>
+    <div class="grille deux">
+      <div class="champ"><label>Reçu le</label><input id="m19-rdate" type="date"></div>
+      <div class="champ"><label>À</label><input id="m19-rheure" type="time"></div>
+      <div class="champ"><label>Carburant</label><select id="m19-carbu"><option value="">—</option>${M19_CARBU.map(c=>`<option>${c}</option>`).join('')}</select></div>
+      <div class="champ"><label>Plafond sans nouvel accord (€)</label><input id="m19-plafond" type="number" inputmode="decimal" placeholder="ex. 300"></div>
+    </div>
+    <div class="champ large"><label>Demande du client / symptômes</label><textarea id="m19-demande" rows="2" placeholder="ex. Bruit au freinage avant gauche, voyant moteur allumé"></textarea></div>
+    <div class="champ large"><label>Travaux autorisés par le client</label><textarea id="m19-travaux" rows="2" placeholder="ex. Diagnostic, remplacement plaquettes si nécessaire"></textarea></div>
+    <div class="champ large"><label>État apparent du véhicule / observations</label><textarea id="m19-etat" rows="2" placeholder="ex. Rayure aile avant droite, jante AVG frottée"></textarea></div>
+    <div class="grille deux">
+      <div class="champ"><label>Clés / objets laissés</label><input id="m19-objets" type="text" placeholder="ex. 2 clés, carte grise"></div>
+      <div class="champ"><label>Restitution prévue</label><input id="m19-restit" type="date"></div>
+    </div>
+    <div class="champ large"><label>Avancement</label><div class="statut-select" id="m19-statuts">${M19_STATUTS.map(([k,l])=>`<button type="button" class="statut-opt" data-k="${k}" onclick="m19Statut('${k}')">${l}</button>`).join('')}</div></div>
+  </div>`;
+}
+var m19StatutCourant = 'recu';
+function m19Statut(k){ m19StatutCourant = k; document.querySelectorAll('#m19-statuts .statut-opt').forEach(b=>b.classList.toggle('actif', b.dataset.k === k)); }
+function m19Init(){
+  try{
+    if(document.getElementById('m19-or')) return;
+    const bDevis = document.getElementById('type-devis'), zone = document.getElementById('champ-statut-devis'), dat = document.getElementById('i-date');
+    if(!bDevis || !zone || !dat) return;
+    bDevis.insertAdjacentHTML('afterend', '<button type="button" class="type-opt" id="type-or" onclick="choisirType(\'or\')">Ordre de réparation</button>');
+    zone.insertAdjacentHTML('beforebegin', m19HtmlBloc());
+    const lab = dat.parentNode.querySelector('label'); if(lab) lab.innerHTML = 'Date <span class="bud-sous">(facultative)</span> <button type="button" class="discret" style="text-decoration:underline;padding:0 0 0 6px;font-size:12px;" onclick="document.getElementById(\'i-date\').value=\'\'">à définir</button>';
+  }catch(e){ console.error('m19init', e); }
+}
+m19Init(); document.addEventListener('DOMContentLoaded', m19Init);
+const _choisirTypeM19 = choisirType;
+choisirType = function(type){
+  const etaitOR = m19OR; m19OR = (type === 'or'); m19Init();
+  _choisirTypeM19(m19OR ? 'intervention' : type);
+  const bor = document.getElementById('type-or'), z = document.getElementById('m19-or'); if(bor) bor.classList.toggle('actif', m19OR); if(z) z.style.display = m19OR ? 'block' : 'none';
+  if(m19OR){
+    document.getElementById('type-intervention').classList.remove('actif');
+    document.getElementById('i-pieces-label').textContent = 'Travaux et pièces prévus (à compléter au fil de l’atelier)';
+    if(!etaitOR && !interventionEnEdition){
+      const n = new Date(), p = x=>String(x).padStart(2,'0');
+      document.getElementById('m19-rdate').value = isoLocal(n).slice(0,10); document.getElementById('m19-rheure').value = p(n.getHours()) + ':' + p(n.getMinutes());
+      document.getElementById('i-date').value = ''; m19Statut('recu');
+      const t = document.getElementById('i-titre'); if(t && !t.value) t.placeholder = 'ex. Freinage + voyant moteur';
+    }
+  }
+};
+function m19Lire(){
+  const g = id=>{ const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  return { recuLe: g('m19-rdate'), heure: g('m19-rheure'), carburant: g('m19-carbu'), plafond: parseFloat(g('m19-plafond')) || 0, demande: g('m19-demande'), travaux: g('m19-travaux'), etat: g('m19-etat'), objets: g('m19-objets'), restitution: g('m19-restit'), statut: m19StatutCourant };
+}
+function m19Remplir(o){
+  const s = (id, v)=>{ const e = document.getElementById(id); if(e) e.value = v == null ? '' : v; };
+  s('m19-rdate', o.recuLe); s('m19-rheure', o.heure); s('m19-carbu', o.carburant); s('m19-plafond', o.plafond || ''); s('m19-demande', o.demande); s('m19-travaux', o.travaux); s('m19-etat', o.etat); s('m19-objets', o.objets); s('m19-restit', o.restitution);
+  const num = document.getElementById('m19-num'); if(num) num.textContent = o.numero ? '· ' + o.numero : '';
+}
+/* édition d'une fiche qui est un ordre de réparation */
+const _ouvrirEditionM19 = ouvrirEditionIntervention;
+ouvrirEditionIntervention = async function(id){
+  const r = await _ouvrirEditionM19.apply(this, arguments);
+  try{ const i = data.interventions.find(x=>x.id === id); if(i && i.ordre){ choisirType('or'); m19Remplir(i.ordre); m19Statut(i.avancement && M19_STATUTS.some(s=>s[0]===i.avancement) ? i.avancement : (i.ordre.statut || 'recu')); } }catch(e){ console.error('m19edit', e); }
+  return r;
+};
+/* enregistrement : on rattache l'ordre à la fiche une fois qu'elle est réellement enregistrée */
+const _enregistrerM19 = enregistrerIntervention;
+enregistrerIntervention = async function(){
+  const avant = new Set(data.interventions.map(x=>x.id)), enEdit = interventionEnEdition, or = m19OR, ordre = or ? m19Lire() : null;
+  const r = await _enregistrerM19.apply(this, arguments);
+  try{
+    const form = document.getElementById('form-intervention'); if(form && form.classList.contains('ouvert')) return r;
+    const f = enEdit ? data.interventions.find(x=>x.id === enEdit) : data.interventions.find(x=>!avant.has(x.id)); if(!f) return r;
+    if(or){
+      f.type = 'intervention'; f.ordre = Object.assign({}, f.ordre || {}, ordre); if(!f.ordre.numero) f.ordre.numero = m19Num();
+      f.avancement = ordre.statut; f._maj = Date.now();
+    } else if(f.ordre){ delete f.ordre; f._maj = Date.now(); }
+    await sauvegarder(); render();
+  }catch(e){ console.error('m19save', e); }
+  return r;
+};
+/* une fiche sans date reçoit la date du jour dès qu'elle est livrée ou payée */
+const _sauvegarderM19 = sauvegarder;
+sauvegarder = async function(){
+  try{ const j = jourLocal(); data.interventions.forEach(i=>{ if(i.type === 'intervention' && !i.date && (i.statutPaiement === 'paye' || i.avancement === 'livre')){ i.date = (i.datePaiement && /^\d{4}-\d{2}-\d{2}$/.test(i.datePaiement)) ? i.datePaiement : j; i._maj = Date.now(); } }); }catch(e){}
+  return _sauvegarderM19.apply(this, arguments);
+};
+/* affichage sur les fiches : numéro, réception, boutons PDF, « date à définir » */
+const _lhAmeliorerFichesM19 = lhAmeliorerFiches;
+lhAmeliorerFiches = function(){
+  _lhAmeliorerFichesM19();
+  document.querySelectorAll('#contenu .fiche').forEach(el=>{
+    if(el.dataset.m19) return; const b = el.querySelector('button[onclick^="imprimerFiche("]'); if(!b) return;
+    const id = (b.getAttribute('onclick').match(/'([^']+)'/)||[])[1], i = id && lhFiche(id); if(!i) return; el.dataset.m19 = '1';
+    const chips = el.querySelector('.lh-chips'); if(!chips) return;
+    const infos = [];
+    if(i.ordre){
+      const o = i.ordre; infos.push(`<span class="lh-info">📋 ${esc(o.numero||'Ordre de réparation')}${o.recuLe ? ' · reçu le ' + formatDate(o.recuLe) + (o.heure ? ' à ' + esc(o.heure) : '') : ''}${o.carburant ? ' · carburant ' + esc(o.carburant) : ''}</span>`);
+      chips.insertAdjacentHTML('afterbegin', `<button class="lh-chip" onclick="imprimerOR('${id}')">🖨️ Ordre de réparation</button>`);
+    }
+    if(!i.date) infos.push('<span class="lh-info">📅 Date à définir</span>');
+    if(infos.length) chips.insertAdjacentHTML('beforebegin', '<div class="lh-infos" style="margin:4px 0;display:flex;gap:6px;flex-wrap:wrap;">' + infos.join('') + '</div>');
+  });
+};
+/* PDF de l'ordre de réparation, à faire signer à la réception */
+
+/* assistant : réception d'un véhicule en une phrase */
+try{
+  VOCAL_OUTILS.splice(VOCAL_OUTILS.length - 1, 0, { name:'creer_ordre_reparation', description:'Crée un ordre de réparation : le véhicule vient d\'être réceptionné à l\'atelier. Sans date d\'intervention. Utilise-le pour « je réceptionne / je prends en charge la voiture de… ».', input_schema: vocalObj({ vehicule_id:{type:'string'}, titre:{type:'string'}, km:{type:'number'}, demande:{type:'string',description:'Demande ou symptômes du client'}, travaux_autorises:{type:'string'}, carburant:{type:'string',enum:['Vide','1/4','1/2','3/4','Plein']}, observations:{type:'string',description:'État apparent du véhicule'}, plafond:{type:'number'}, statut:{type:'string',enum:['recu','cours']} }, ['vehicule_id','titre']) });
+  VOCAL_ECRITURES.add('creer_ordre_reparation'); M16_ETATS.creer_ordre_reparation = 'Je prépare l’ordre de réparation…';
+  const _vocalOutilM19 = vocalOutil;
+  vocalOutil = async function(nom, a){
+    if(nom === 'creer_ordre_reparation'){
+      a = a || {}; const v = data.vehicules.find(x=>x.id === a.vehicule_id); if(!v) return { erreur:'véhicule introuvable' };
+      const n = new Date(), p = x=>String(x).padStart(2,'0');
+      const f = { id:genId(), vehiculeId:v.id, type:'intervention', titre:String(a.titre||'Ordre de réparation').slice(0,120), date:'', km: a.km > 0 ? String(Math.round(a.km)) : '', piecesListe:[], heuresMO:'', prixAchatPieces:'', tarifMO:'', coutPieces:'', acompte:0, remise:0, montantHorsCA:0, depensePerso:0, achatPiecesCA:0, statutDevis:null, statutPaiement:'non_paye', piecesCommandees:false, defauts:[], factures:[], controles:[], avancement: a.statut === 'cours' ? 'cours' : 'recu', _maj:Date.now(),
+        ordre:{ numero:m19Num(), recuLe:isoLocal(n).slice(0,10), heure:p(n.getHours()) + ':' + p(n.getMinutes()), carburant:a.carburant||'', plafond:parseFloat(a.plafond)||0, demande:a.demande||'', travaux:a.travaux_autorises||'', etat:a.observations||'', objets:'', restitution:'', statut: a.statut === 'cours' ? 'cours' : 'recu' } };
+      data.interventions.push(f); return { ok:true, fiche_id:f.id, numero:f.ordre.numero };
+    }
+    return _vocalOutilM19(nom, a);
+  };
+}catch(e){ console.error('m19 vocal', e); }
+function m19Bloc(doc, y, titre, texte){
+  if(y > 255){ doc.addPage(); y = 25; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...PDF_GRIS); doc.text(titre.toUpperCase(), 14, y); y += 5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(...PDF_TEXTE);
+  const l = doc.splitTextToSize(texte || '—', 180); doc.text(l, 14, y); return y + l.length*5 + 5;
+}
+function imprimerOR(id){
+  const i = data.interventions.find(x=>x.id === id); if(!i || !i.ordre) return;
+  const o = i.ordre, { v, c } = infosVehicule(i.vehiculeId), e = (data.reglages.entreprise || {});
+  const { jsPDF } = window.jspdf, doc = new jsPDF();
+  let y = enteteBandeauPdf(doc, 'Ordre de réparation', (o.numero || '') + (o.recuLe ? ' · reçu le ' + formatDate(o.recuLe) + (o.heure ? ' à ' + o.heure : '') : ''));
+  if(e.nom || e.raisonSociale){ doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...PDF_GRIS); doc.text([e.nom || e.raisonSociale, e.adresse, e.siret ? 'SIRET ' + e.siret : ''].filter(Boolean).join('  ·  '), 14, y - 2); y += 4; }
+  y = carteInfosPdf(doc, y, c, v, i.km);
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...PDF_TEXTE);
+  const t = doc.splitTextToSize(i.titre || '', 180); doc.text(t, 14, y); y += t.length*6 + 3;
+  const ligneInfos = [o.carburant ? 'Carburant : ' + o.carburant : '', o.objets ? 'Laissé : ' + o.objets : '', o.restitution ? 'Restitution prévue : ' + formatDate(o.restitution) : ''].filter(Boolean).join('   ·   ');
+  if(ligneInfos){ doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...PDF_GRIS); doc.text(ligneInfos, 14, y); y += 7; }
+  y = m19Bloc(doc, y, 'Demande du client / symptômes', o.demande);
+  y = m19Bloc(doc, y, 'Travaux autorisés par le client', o.travaux + (o.plafond ? '\nTout travail supplémentaire au-delà de ' + formatEuros(o.plafond) + ' € TTC fera l’objet d’un nouvel accord du client.' : '\nTout travail supplémentaire fera l’objet d’un nouvel accord du client.'));
+  y = m19Bloc(doc, y, 'État apparent du véhicule à la réception', o.etat || 'Aucune observation particulière.');
+  if(i.piecesListe && i.piecesListe.length){ y = m19Bloc(doc, y, 'Travaux et pièces prévus', i.piecesListe.map(p=>'• ' + p.nom + (p.heures ? ' (' + p.heures + ' h)' : '')).join('\n')); }
+  if(y > 225){ doc.addPage(); y = 25; }
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(...PDF_GRIS);
+  doc.text(doc.splitTextToSize('Les pièces remplacées sont tenues à la disposition du client sur demande. Le présent ordre vaut autorisation d’intervention dans les limites décrites ci-dessus ; un devis ou un accord complémentaire sera sollicité pour tout autre travail.', 180), 14, y); y += 16;
+  doc.save('ordre-reparation-' + (o.numero || 'OR') + '.pdf');
+}
+
+/* @@m20 */
+/* ===== v36 · Google Agenda automatique : création / modification / suppression du rendez-vous à la saisie ===== */
+var m20Jeton = null, m20Expire = 0, m20Chargement = null, m20File = Promise.resolve();
+function m20Actif(){ const r = data.reglages; return !!(r.googleClientId && r.googleAgenda); }
+function m20Valide(i){ return i && i.type !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(i.date || '') && (i.type === 'intervention' || i.statutDevis === 'valide'); }
+function m20Signature(i){ return m20Valide(i) ? [i.date, i.titre, i.type, i.vehiculeId, i.ordre ? 'or' : ''].join('|') : ''; }
+function m20ChargerGIS(){
+  if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if(m20Chargement) return m20Chargement;
+  m20Chargement = new Promise((ok, ko)=>{ const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ()=>ok(); s.onerror = ()=>{ m20Chargement = null; ko(new Error('Google indisponible (hors ligne ?)')); }; document.head.appendChild(s); });
+  return m20Chargement;
+}
+function m20Token(interactif){
+  if(m20Jeton && Date.now() < m20Expire - 60000) return Promise.resolve(m20Jeton);
+  return m20ChargerGIS().then(()=>new Promise((ok, ko)=>{
+    const tc = google.accounts.oauth2.initTokenClient({ client_id: data.reglages.googleClientId, scope: 'https://www.googleapis.com/auth/calendar.events',
+      callback: r=>{ if(r && r.access_token){ m20Jeton = r.access_token; m20Expire = Date.now() + (r.expires_in || 3600) * 1000; try{ localStorage.setItem('tab-gcal-ok', '1'); }catch(e){} ok(m20Jeton); } else ko(new Error((r && r.error) || 'autorisation refusée')); },
+      error_callback: e=>ko(new Error((e && e.type) || 'fenêtre Google fermée')) });
+    tc.requestAccessToken({ prompt: interactif ? 'consent' : '' });
+  }));
+}
+function m20Corps(i){
+  const { v, c } = infosVehicule(i.vehiculeId);
+  const type = i.ordre ? 'Ordre de réparation' : (i.type === 'devis' ? 'Devis' : 'Intervention');
+  const fin = new Date(i.date + 'T00:00:00'); fin.setDate(fin.getDate() + 1);
+  const desc = [v ? (v.marque + ' ' + v.modele + (v.immatriculation ? ' (' + v.immatriculation + ')' : '')) : '', c ? 'Client : ' + [c.prenom, c.nom].filter(Boolean).join(' ') + (c.telephone ? ' · ' + c.telephone : '') : ''].filter(Boolean).join('\n');
+  return { summary: type + ' — ' + (i.titre || '') + (c ? ' (' + c.nom + ')' : ''), description: desc, start: { date: i.date }, end: { date: isoLocal(fin).slice(0, 10) }, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] }, extendedProperties: { private: { tabId: i.id } } };
+}
+async function m20Appel(methode, chemin, corps){
+  const t = await m20Token(false);
+  const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events' + chemin, { method: methode, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
+  if(r.status === 401){ m20Jeton = null; throw new Error('session Google expirée'); }
+  if(r.status === 404 || r.status === 410) return { absent: true };
+  if(!r.ok) throw new Error('Google Agenda ' + r.status);
+  return r.status === 204 ? {} : r.json();
+}
+async function m20SyncUne(i){
+  const sig = m20Signature(i);
+  if(sig === (i.gcalSig || '')) return false;
+  if(!sig){
+    if(i.gcalId){ await m20Appel('DELETE', '/' + encodeURIComponent(i.gcalId)); }
+    i.gcalId = ''; i.gcalSig = ''; return true;
+  }
+  let r = null;
+  if(i.gcalId){ r = await m20Appel('PATCH', '/' + encodeURIComponent(i.gcalId), m20Corps(i)); if(r.absent) r = null; }
+  if(!r) r = await m20Appel('POST', '', m20Corps(i));
+  i.gcalId = r.id; i.gcalSig = sig; return true;
+}
+function m20Synchroniser(silencieux){
+  if(!m20Actif()) return m20File;
+  m20File = m20File.then(async ()=>{
+    let n = 0, modif = false;
+    try{ const vus = JSON.parse(localStorage.getItem('tab-gcal-map') || '{}'), ids = new Set(data.interventions.map(x=>x.id));
+      for(const fid of Object.keys(vus)){ if(!ids.has(fid)){ try{ await m20Appel('DELETE', '/' + encodeURIComponent(vus[fid])); delete vus[fid]; n++; }catch(e){ break; } } }
+      localStorage.setItem('tab-gcal-map', JSON.stringify(vus)); }catch(e){}
+    for(const i of data.interventions.slice()){
+      if(m20Signature(i) === (i.gcalSig || '')) continue;
+      try{ if(await m20SyncUne(i)){ n++; modif = true; } }
+      catch(e){ if(!silencieux || !/popup|fermée|refus|hors ligne|Failed to fetch/i.test(e.message)) afficherToast('Google Agenda : ' + e.message, 'info'); console.warn('gcal', e); break; }
+    }
+    try{ const m = {}; data.interventions.forEach(i=>{ if(i.gcalId) m[i.id] = i.gcalId; }); localStorage.setItem('tab-gcal-map', JSON.stringify(m)); }catch(e){}
+    if(modif){ data.interventions.forEach(i=>{ if(i.gcalSig !== undefined) i._maj = i._maj || Date.now(); }); m20EnSauvegarde = true; try{ await sauvegarder(); }finally{ m20EnSauvegarde = false; } if(n) afficherToast('📅 Google Agenda à jour (' + n + ').', 'succes'); }
+  }).catch(e=>console.warn('gcal', e));
+  return m20File;
+}
+var m20EnSauvegarde = false;
+const _sauvegarderM20 = sauvegarder;
+sauvegarder = async function(){
+  const r = await _sauvegarderM20.apply(this, arguments);
+  if(!m20EnSauvegarde && m20Actif()) setTimeout(()=>m20Synchroniser(true), 300);
+  return r;
+};
+function m20HtmlReglage(){
+  const r = data.reglages, ok = !!(r.googleClientId && r.googleAgenda), connecte = m20Jeton && Date.now() < m20Expire;
+  return `<div class="carte" id="m20-gcal" style="margin-top:14px;"><h3>📅 Google Agenda automatique</h3>
+   <div class="aide">Chaque intervention datée (ou devis validé daté) est créée, déplacée ou supprimée dans ton Google Agenda dès que tu l'enregistres. ${ok ? (connecte ? '<b>Connecté.</b>' : 'Activé.') : 'Non activé.'}</div>
+   <div class="champ large"><label>ID client OAuth Google (une seule fois)</label><input id="m20-cid" type="text" placeholder="xxxx.apps.googleusercontent.com" value="${esc(r.googleClientId || '')}" onblur="m20SaveCid(this.value)"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"><button class="primaire" onclick="m20Connecter()">${ok ? 'Reconnecter' : 'Connecter Google Agenda'}</button>
+   ${ok ? '<button onclick="m20Resynchroniser()">Tout renvoyer vers l\'agenda</button><button onclick="m20Desactiver()">Désactiver</button>' : ''}</div>
+   <details style="margin-top:8px;"><summary>Comment obtenir l'ID client ?</summary><div class="aide">1) console.cloud.google.com → nouveau projet. 2) « API et services » → activer <b>Google Calendar API</b>. 3) « Écran de consentement OAuth » → Externe → ajoute ton adresse comme utilisateur test. 4) « Identifiants » → Créer → ID client OAuth → Application Web → origine autorisée <b>https://kyoshiro74.github.io</b>. 5) Copie l'ID ici puis « Connecter ».</div></details></div>`;
+}
+async function m20SaveCid(v){ v = (v || '').trim(); if(v !== (data.reglages.googleClientId || '')){ data.reglages.googleClientId = v; (data.reglages._ts = data.reglages._ts || {}).googleClientId = Date.now(); m20Jeton = null; await sauvegarder(); } }
+async function m20Connecter(){
+  const cid = document.getElementById('m20-cid'); if(cid) await m20SaveCid(cid.value);
+  if(!data.reglages.googleClientId){ afficherToast('Colle d\'abord l\'ID client Google.', 'info'); return; }
+  try{ await m20Token(true); data.reglages.googleAgenda = true; (data.reglages._ts = data.reglages._ts || {}).googleAgenda = Date.now(); m20EnSauvegarde = true; await sauvegarder(); m20EnSauvegarde = false; afficherToast('Google Agenda connecté.', 'succes'); await m20Resynchroniser(); }
+  catch(e){ m20EnSauvegarde = false; afficherToast('Connexion impossible : ' + e.message, 'info'); }
+  render();
+}
+async function m20Resynchroniser(){ data.interventions.forEach(i=>{ i.gcalSig = ''; }); await m20Synchroniser(false); render(); }
+async function m20Desactiver(){ data.reglages.googleAgenda = false; (data.reglages._ts = data.reglages._ts || {}).googleAgenda = Date.now(); await sauvegarder(); render(); }
+const _renderReglagesM20 = renderReglages;
+renderReglages = function(){ _renderReglagesM20(); try{ const c = document.getElementById('contenu'); if(c && !c.querySelector('#m20-gcal')) c.insertAdjacentHTML('beforeend', m20HtmlReglage()); }catch(e){ console.error('m20r', e); } };
+/* au lancement : rattrape les fiches non synchronisées */
+setTimeout(()=>{ if(m20Actif()) m20Synchroniser(true); }, 4000);
+
 /* --- Fiche de tri d'un mouvement (sans recharger la page) --- */
 let triId = null, triApplTous = true;
 function budgetLigneClic(e, id){
@@ -7346,7 +7595,7 @@ async function imprimerFacture(id, partager){
   y = carteInfosPdf(doc, y, c, v, i.km);
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(doc.splitTextToSize(i.titre||'Intervention', 180), 14, y); y += 9;
   const lignes = [];
-  (i.piecesListe||[]).forEach(p=>{ if(p.prixFacture) lignes.push([p.ref?`${p.nom} (réf. ${p.ref})`:p.nom, parseFloat(p.prixFacture)||0]); if(p.heures) lignes.push([`Main d'œuvre ${p.nom} (${p.heures} h)`, parseFloat(p.tarifMO)||0]); });
+  (i.piecesListe||[]).forEach(p=>{ if(p.prixFacture) lignes.push([(p.ref && i.type!=='devis')?`${p.nom} (réf. ${p.ref})`:p.nom, parseFloat(p.prixFacture)||0]); if(p.heures) lignes.push([`Main d'œuvre ${p.nom} (${p.heures} h)`, parseFloat(p.tarifMO)||0]); });
   if(!lignes.length && i.heuresMO) lignes.push([`Main d'œuvre (${i.heuresMO} h)`, parseFloat(i.tarifMO)||0]);
   if(parseFloat(i.remise) > 0) lignes.push(['Remise commerciale', -parseFloat(i.remise)]);
   doc.setFillColor(...PDF_TEAL); doc.rect(14, y-5, 182, 8, 'F');
@@ -8812,7 +9061,7 @@ function renderInterventions(){
       <div class="bi-chips" id="chips-catalogue"></div>
       <div class="bi-chips"><button type="button" onclick="lhLigneRapide('Diagnostic',1)">+ Diagnostic 1 h</button><button type="button" onclick="lhLigneRapide('Main d\'œuvre',1)">+ MO 1 h</button><span class="bud-sous" style="align-self:center;">Remise :</span><button type="button" onclick="lhRemisePct(5)">−5 %</button><button type="button" onclick="lhRemisePct(10)">−10 %</button><button type="button" onclick="lhRemisePct(0)">aucune</button></div>
       <div class="grille trois" style="margin-top:10px;">
-        <div class="champ"><label>Date <span style="color:var(--danger);">*</span></label><input id="i-date" type="date"></div>
+        <div class="champ"><label>Date</label><input id="i-date" type="date"></div>
         <div class="champ"><label>Kilométrage</label><input id="i-km" type="number" placeholder="ex. 84320"></div>
         <div class="champ"><label>Acompte versé (€)</label><input id="i-acompte" type="number" placeholder="ex. 50" oninput="calculerApercus()"></div>
         <div class="champ"><label>Remise (€)</label><input id="i-remise" type="number" placeholder="ex. 20" oninput="calculerApercus()"></div>
@@ -9523,7 +9772,7 @@ function imprimerDossierCompletClient(clientId){
         doc.setFontSize(10);
         i.piecesListe.forEach(p=>{
           y = sautDePageSiNecessaire(doc, y);
-          const nomAffiche = p.ref ? `${p.nom} (réf. ${p.ref})` : p.nom;
+          const nomAffiche = (p.ref && i.type!=='devis') ? `${p.nom} (réf. ${p.ref})` : p.nom;
           doc.text(`• ${nomAffiche}`, 18, y);
           if(p.prixFacture) doc.text(`${formatEuros(p.prixFacture)} €`, 196, y, { align: 'right' });
           y += 5.5;
@@ -9776,7 +10025,7 @@ function imprimerFiche(id){
       if(zebre){ doc.setFillColor(...PDF_FOND); doc.rect(14, y-5, 182, p.heures ? 11 : 7, 'F'); }
       zebre = !zebre;
       doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...PDF_TEXTE);
-      doc.text(p.ref ? `${p.nom} (réf. ${p.ref})` : p.nom, 18, y);
+      doc.text((p.ref && i.type!=='devis') ? `${p.nom} (réf. ${p.ref})` : p.nom, 18, y);
       if(p.prixFacture){
         doc.setFont('helvetica','bold');
         doc.text(`${formatEuros(p.prixFacture)} €`, 192, y, { align: 'right' });
@@ -9916,7 +10165,7 @@ async function enregistrerIntervention(){
   const achatPiecesCA = arrondi(piecesListe.filter(p=>p.typePiece==='normale'||p.typePiece==='zero').reduce((s,p)=>s+p.prixAchat,0));
 
   const err = document.getElementById('i-erreur');
-  if(!titre || !date){ err.textContent='Merci de renseigner au moins l\'intitulé et la date.'; err.style.display='block'; secouerChamp(!titre?'i-titre':'i-date'); return; }
+  if(!titre){ err.textContent='Merci de renseigner l\'intitulé.'; err.style.display='block'; secouerChamp('i-titre'); return; }
 
   const defauts = Array.from(document.querySelectorAll('#defauts-lignes input'))
     .map(inp=>inp.value.trim()).filter(Boolean);
@@ -9976,7 +10225,7 @@ async function enregistrerIntervention(){
 
   await sauvegarder();
   const { v, c } = infosVehicule(vehiculeCourant);
-  creerEtTelechargerICS(nouvelleIntervention, c, v);
+  if(date && !m19OR) creerEtTelechargerICS(nouvelleIntervention, c, v);
   fermerFormIntervention();
   render();
 }
